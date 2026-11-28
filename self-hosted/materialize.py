@@ -55,7 +55,7 @@ meter=get('meter.mjs')
 meter=meter.replace("http://127.0.0.1:5678/webhook/ssd-exam-provider","http://n8n:5678/webhook/ssd-exam-provider")
 start=meter.index("db.exec('create table if not exists exam_retest")
 end=meter.index('export function remaining',start)
-meter=meter[:start]+"""function allowance(){const n=Number(process.env.SSD_GEMINI_LIMIT||0);return {limit:Number.isInteger(n)?Math.max(0,Math.min(n,20)):0,usage:'select count(*) from calls'}}
+meter=meter[:start]+"""function allowance(){const n=Number(process.env.SSD_GEMINI_LIMIT||0);return {limit:Number.isInteger(n)?Math.max(0,Math.min(n,50)):0,usage:'select count(*) from calls'}}
 """+meter[end:]
 start=meter.index('function relayBudget()');end=meter.index('export async function modelRoute',start)
 meter=meter[:start]+"function relayBudget(){return 'self-hosted-n8n-relay'}\n"+meter[end:]
