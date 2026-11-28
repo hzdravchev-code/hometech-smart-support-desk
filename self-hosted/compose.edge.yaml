@@ -1,0 +1,31 @@
+services:
+  npm:
+    image: jc21/nginx-proxy-manager@sha256:04a9d0835560b9719ab577275f84fe1f713298a1c1e2bdefa034b87f10e062e1
+    restart: unless-stopped
+    ports:
+      - "${SSD_HTTP_BIND:-127.0.0.1:28080}:80"
+      - "${SSD_HTTPS_BIND:-127.0.0.1:28443}:443"
+      - "127.0.0.1:28081:81"
+    volumes:
+      - /opt/smart-support-full/proxy/data:/data
+      - /opt/smart-support-full/proxy/letsencrypt:/etc/letsencrypt
+    networks: [web, admin]
+    healthcheck:
+      test: ["CMD", "/usr/bin/check-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  portainer:
+    image: ${SSD_PORTAINER_IMAGE:?Set a verified Portainer image reference}
+    restart: unless-stopped
+    command: ["--admin-password-file", "/run/secrets/initial-admin"]
+    volumes:
+      - portainer_data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/smart-support-full/portainer-password:/run/secrets/initial-admin:ro
+    networks: [admin]
+volumes:
+  portainer_data:
+networks:
+  admin:
+    internal: true
