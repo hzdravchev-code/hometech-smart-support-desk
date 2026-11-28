@@ -13,7 +13,7 @@ services:
       - ./init.sql:/docker-entrypoint-initdb.d/10-initialize.sql:ro
     shm_size: 128mb
     healthcheck:
-      test: ["CMD-SHELL","pg_isready -U ssd_owner -d smart_support"]
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U ssd_owner -d smart_support"]
       interval: 5s
       timeout: 3s
       retries: 12
