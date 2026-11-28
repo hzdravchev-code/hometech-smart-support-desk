@@ -1,0 +1,87 @@
+name: smart-support-full
+services:
+  db:
+    image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: smart_support
+      POSTGRES_USER: ssd_owner
+      POSTGRES_PASSWORD: ${SSD_DB_OWNER_PASSWORD:?Server-side password required}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/10-initialize.sql:ro
+    shm_size: 128mb
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U ssd_owner -d smart_support"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - data
+  app:
+    image: ${SSD_APP_IMAGE:-smart-support-desk:exam-a1}
+    restart: unless-stopped
+    environment:
+      APP_ORIGIN: https://${SSD_APP_HOST:?Set the public app host}
+      SSD_RUNTIME_PASSWORD: ${SSD_RUNTIME_PASSWORD:?}
+      DESK_WEBHOOK_SECRET: ${DESK_WEBHOOK_SECRET:?}
+      DESK_INGEST_SECRET: ${DESK_INGEST_SECRET:?}
+      DESK_RELAY_SECRET: ${DESK_RELAY_SECRET:?}
+      SSD_GEMINI_LIMIT: ${SSD_GEMINI_LIMIT:-0}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - usage:/srv/app/.local
+      - uploads:/srv/app/uploads
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    networks: [data, web]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 8
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.49.7@sha256:17a3e5a8c5e2a7440cc757f5392d57b50eefdfd46eac4532a7dea9bf2735d9ae
+    restart: unless-stopped
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_DATABASE: n8n_bonus
+      DB_POSTGRESDB_HOST: db
+      DB_POSTGRESDB_USER: ssd_workflows
+      DB_POSTGRESDB_PASSWORD: ${SSD_N8N_DB_PASSWORD:?}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?}
+      N8N_HOST: ${SSD_N8N_HOST:?Set the public n8n host}
+      N8N_PROTOCOL: https
+      WEBHOOK_URL: https://${SSD_N8N_HOST:?Set the public n8n host}/
+      N8N_EDITOR_BASE_URL: https://${SSD_N8N_HOST:?Set the public n8n host}/
+      N8N_PROXY_HOPS: 1
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      GENERIC_TIMEZONE: Europe/Sofia
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - n8ndata:/home/node/.n8n
+    networks: [data, web]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:5678/healthz/readiness').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 14
+      start_period: 40s
+volumes:
+  pgdata:
+  usage:
+  uploads:
+  n8ndata:
+networks:
+  data:
+    internal: true
+  web:
