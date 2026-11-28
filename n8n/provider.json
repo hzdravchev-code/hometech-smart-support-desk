@@ -1,0 +1,133 @@
+{
+  "name": "Encorp Exam · Smart Support Desk · Gemini",
+  "nodes": [
+    {
+      "id": "9075cdcb-56a5-4f40-9679-59579e99a4c8",
+      "name": "Приемане",
+      "webhookId": "66605f63-a232-57fa-8141-26c0f7824bae",
+      "notesInFlow": true,
+      "notes": "Само защитеният локален сървър.",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ssd-exam-provider",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smart Desk · Форма"
+        }
+      }
+    },
+    {
+      "id": "c56affeb-4aa8-44a5-a05a-11d4944e72f7",
+      "name": "Google Gemini",
+      "notesInFlow": true,
+      "notes": "Само разрешените модел и метод; една заявка без автоматичен retry.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        270,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + ({'gemini-3.5-flash-lite:generateContent':'gemini-3.5-flash-lite:generateContent','gemini-embedding-001:batchEmbedContents':'gemini-embedding-001:batchEmbedContents','gemini-embedding-001:embedContent':'gemini-embedding-001:embedContent'}[$json.body.model+':'+$json.body.op] || 'invalid') }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body.input }}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "name": "Gemini Provider"
+        }
+      }
+    },
+    {
+      "id": "fe64f32c-36d0-4b03-911b-d7bad15ebbef",
+      "name": "Отговор",
+      "notesInFlow": true,
+      "notes": "Връща проверения резултат.",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        530,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {statusCode:$json.statusCode,body:$json.body} }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "964e8873-ff16-47ef-8f55-ac15f08893f7",
+      "name": "1 · Заявка до учебния модел",
+      "notesInFlow": true,
+      "notes": "Ключът е в n8n Credentials. Сървърът резервира опита преди изпращане.",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -180
+      ],
+      "parameters": {
+        "width": 880,
+        "height": 420,
+        "color": 6,
+        "content": "## 1 · Заявка до учебния модел\nКлючът е в n8n Credentials. Сървърът резервира опита преди изпращане."
+      }
+    }
+  ],
+  "connections": {
+    "Приемане": {
+      "main": [
+        [
+          {
+            "node": "Google Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini": {
+      "main": [
+        [
+          {
+            "node": "Отговор",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "executionOrder": "v1"
+  }
+}

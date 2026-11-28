@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="bg"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HomeTech · Служебно табло</title><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/desk.css">
+<header><b>HomeTech</b><a href="/">Клиентска форма</a></header>
+<main class="staff"><h1>Служебно табло</h1>
+<section id="login"><h2>Вход за служители</h2><form method="post"><label>Служебен имейл<input type="email" name="email" autocomplete="username" required></label><label>Парола<input type="password" name="password" autocomplete="current-password" required></label><button disabled>Вход</button></form></section>
+<p id="status" role="status"></p><div id="desk" hidden>
+<section class="overview"><div><h2>Отворени запитвания</h2><strong id="openCount"></strong></div><div><h3>По отдел</h3><div id="byDepartment"></div></div><div><h3>По спешност</h3><div id="byUrgency"></div></div></section>
+<section><div class="bar"><h2>Запитвания</h2><button id="logout">Изход</button></div>
+<div class="filters"><label>Статус<select id="s"></select></label><label>Отдел<select id="d"></select></label><label>Спешност<select id="u"></select></label></div>
+<p id="count" aria-live="polite"></p><div id="list"></div><div class="pager"><button id="prev">Предишни</button><button id="next">Следващи</button></div></section></div></main>
+<script src="/supabase.js"></script><script type="module" src="/staff.js"></script></html>

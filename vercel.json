@@ -1,0 +1,55 @@
+{
+  "framework": null,
+  "buildCommand": "node web-build.mjs",
+  "outputDirectory": "public",
+  "regions": [
+    "dub1"
+  ],
+  "functions": {
+    "api/desk.mjs": {
+      "maxDuration": 45,
+      "includeFiles": "supabase-ca.crt"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/config",
+      "destination": "/config.json"
+    },
+    {
+      "source": "/staff",
+      "destination": "/staff.html"
+    },
+    {
+      "source": "/api/inbox",
+      "destination": "/api/desk?op=inbox"
+    },
+    {
+      "source": "/api/tickets",
+      "destination": "/api/desk?op=tickets"
+    },
+    {
+      "source": "/api/close/:id",
+      "destination": "/api/desk?op=close&id=:id"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; connect-src 'self' https://your-project-ref.supabase.co wss://your-project-ref.supabase.co; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        }
+      ]
+    }
+  ]
+}

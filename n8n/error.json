@@ -1,0 +1,125 @@
+{
+  "name": "Encorp Exam · Smart Support Desk · Грешки",
+  "nodes": [
+    {
+      "id": "ed51127e-3b44-4bcb-abff-a3bceefb0eb0",
+      "name": "Грешка",
+      "notesInFlow": true,
+      "notes": "Получава неуспешно изпълнение.",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "077fd04c-7cc9-400a-8816-522110655273",
+      "name": "Запиши грешката",
+      "notesInFlow": true,
+      "notes": "Обработва само текущото изпитно запитване.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        300,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3264/internal/work",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({op:\"error\",data:{workflow:$json.workflow.name,node:$json.execution?.lastNodeExecuted || \"Trigger\",message:\"Workflow failure: \"+($json.execution?.error?.name || \"Error\"),execution:$json.execution?.url || String($json.execution?.id || \"\")} }) }}",
+        "options": {
+          "timeout": 65000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smart Desk · Запис"
+        }
+      }
+    },
+    {
+      "id": "d886e56b-8ce2-4ebb-9b42-59a52e7360dd",
+      "name": "1 · Регистрация на грешка",
+      "notesInFlow": true,
+      "notes": "Записва метаданните за отказа без съдържание на заявки.",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -180
+      ],
+      "parameters": {
+        "width": 960,
+        "height": 420,
+        "color": 3,
+        "content": "## 1 · Регистрация на грешка\nЗаписва метаданните за отказа без съдържание на заявки."
+      }
+    },
+    {
+      "id": "28c74e19-0f1a-4c88-bfe8-7944c2bfbb5a",
+      "name": "Извести дежурния",
+      "notesInFlow": true,
+      "notes": "Изпраща само номера на изпълнението до изпитната поща.",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        585,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "review@example.invalid",
+        "emailFormat": "text",
+        "subject": "[ИЗПИТ] Грешка в Smart Support Desk",
+        "operation": "send",
+        "toEmail": "review@example.invalid",
+        "text": "={{ \"Отворете журнала за грешки. Номер на изпълнение: \"+$(\"Грешка\").first().json.execution.id }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "name": "Test SMTP"
+        }
+      },
+      "webhookId": "c659cf3e-06b9-5c22-a936-65424a5b346c"
+    }
+  ],
+  "connections": {
+    "Грешка": {
+      "main": [
+        [
+          {
+            "node": "Запиши грешката",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Запиши грешката": {
+      "main": [
+        [
+          {
+            "node": "Извести дежурния",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.local/
+node_modules/
+public/
+.vercel/
+*.dpapi
+*.sqlite*
+public-key.txt

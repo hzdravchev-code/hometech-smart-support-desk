@@ -1,0 +1,127 @@
+{
+  "name": "Encorp Exam · Smart Support Desk · Наръчник",
+  "nodes": [
+    {
+      "id": "7fcb184e-9a98-4fec-8364-43fec7294c59",
+      "name": "Приемане",
+      "webhookId": "e026b7ab-72dd-5dd7-ba89-0b4a831f4cd4",
+      "notesInFlow": true,
+      "notes": "Само защитеният локален сървър.",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ssd-exam-index",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smart Desk · Форма"
+        }
+      }
+    },
+    {
+      "id": "21ed5ede-0867-4e84-80a3-2032def0a380",
+      "name": "Индексирай секциите",
+      "notesInFlow": true,
+      "notes": "Обработва само текущото изпитно запитване.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        280,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3264/internal/work",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {op:'index'} }}",
+        "options": {
+          "timeout": 65000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smart Desk · Запис"
+        }
+      }
+    },
+    {
+      "id": "c677b467-961e-440f-9b49-2569cb05ae9a",
+      "name": "Резултат",
+      "notesInFlow": true,
+      "notes": "Връща проверения резултат.",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        560,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "14c1537a-fc5b-4ff4-8720-6364a138bd86",
+      "name": "1 · Индекс на наръчника",
+      "notesInFlow": true,
+      "notes": "Секциите от Excel се записват с embedding по стабилен ID.",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -180
+      ],
+      "parameters": {
+        "width": 890,
+        "height": 420,
+        "color": 4,
+        "content": "## 1 · Индекс на наръчника\nСекциите от Excel се записват с embedding по стабилен ID."
+      }
+    }
+  ],
+  "connections": {
+    "Приемане": {
+      "main": [
+        [
+          {
+            "node": "Индексирай секциите",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Индексирай секциите": {
+      "main": [
+        [
+          {
+            "node": "Резултат",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "executionOrder": "v1"
+  }
+}
