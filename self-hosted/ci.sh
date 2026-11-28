@@ -21,7 +21,10 @@ create user ssd_exam_runtime;
 select format('alter role ssd_exam_runtime password %L', :'rt') \gexec
 SQL
 "${compose[@]}" exec -T db psql -Xq -v ON_ERROR_STOP=1 -U ssd_owner -d smart_support < "$out/migrate.sql"
-"${compose[@]}" up --no-deps -d --wait app
+if ! "${compose[@]}" up --no-deps -d --wait --wait-timeout 90 app; then
+  "${compose[@]}" logs --tail 35 app
+  exit 1
+fi
 "${compose[@]}" exec -T app node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 import {injection} from './policy.mjs';
