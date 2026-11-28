@@ -1,3 +1,5 @@
+import {trackTicket} from './tracking.mjs';
+import {body as readJSON} from './meter.mjs';
 import http from 'node:http';
 import {intake,pool} from './database.mjs';
 import {dashboard} from './dashboard.mjs';
@@ -8,6 +10,7 @@ import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 const routes=new Map([['/',['form.html','text/html']],['/staff',['staff.html','text/html']],['/app.css',['app.css','text/css']],['/form.js',['form.js','text/javascript']],['/staff.js',['staff.js','text/javascript']],['/supabase.js',['node_modules/@supabase/supabase-js/dist/umd/supabase.js','text/javascript']]]);
 const limits=new Map();
+routes.set('/track',['track.html','text/html']);routes.set('/track.js',['track.js','text/javascript']);
 routes.set('/desk.css',['desk.css','text/css']);
 setInterval(()=>{for(const [key,item] of limits) if(item.until<=Date.now()) limits.delete(key)},60000).unref();
 function send(res,code,body){res.writeHead(code,{'content-type':'application/json; charset=utf-8'});res.end(JSON.stringify(body))}
@@ -46,6 +49,7 @@ http.createServer(async(req,res)=>{
  if(req.method==='GET'&&req.url.split('?')[0]==='/api/inbox')return await dashboard(pool,req,respond);
  const close=req.url.match(/^\/api\/close\/([a-f\d-]{36})$/i);
  if(req.method==='POST'&&close)return await dashboard(pool,req,respond,close[1]);
+ if(req.method==='POST'&&req.url==='/api/track')return await trackTicket(pool,await readJSON(req,2048),req.socket.remoteAddress,process.env.DESK_INGEST_SECRET,respond);
  if(req.method==='POST'&&req.url==='/api/tickets')return await submit(req,res);
  if(req.method==='GET'&&req.url==='/config')return send(res,200,{url:'https://your-project-ref.supabase.co',key:process.env.SUPABASE_PUBLISHABLE_KEY});
  const page=req.method==='GET'&&routes.get(req.url);

@@ -1,10 +1,17 @@
 {
   "name": "Encorp Exam · Smart Support Desk · Gemini",
+  "settings": {
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "saveDataSuccessExecution": "none",
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none"
+  },
   "nodes": [
     {
       "id": "9075cdcb-56a5-4f40-9679-59579e99a4c8",
       "name": "Приемане",
-      "webhookId": "66605f63-a232-57fa-8141-26c0f7824bae",
+      "webhookId": "74f63194-47e1-4c0a-abcc-4fa04553e6db",
       "notesInFlow": true,
       "notes": "Само защитеният локален сървър.",
       "type": "n8n-nodes-base.webhook",
@@ -57,7 +64,7 @@
       },
       "credentials": {
         "googlePalmApi": {
-          "name": "Gemini Provider"
+          "name": "Encorp Academy"
         }
       }
     },
@@ -122,12 +129,5 @@
         ]
       ]
     }
-  },
-  "settings": {
-    "saveExecutionProgress": false,
-    "saveManualExecutions": false,
-    "saveDataErrorExecution": "none",
-    "saveDataSuccessExecution": "none",
-    "executionOrder": "v1"
   }
 }

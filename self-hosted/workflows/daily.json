@@ -1,0 +1,451 @@
+{
+  "name": "Smart Desk · Дневен отчет",
+  "nodes": [
+    {
+      "id": "fd950101-fb7d-48f3-8b70-000000000001",
+      "name": "Всеки ден в 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "notes": "Всеки ден в 08:00 по Europe/Sofia.",
+      "notesInFlow": true
+    },
+    {
+      "id": "fd950101-fb7d-48f3-8b70-000000000002",
+      "name": "Контролен отчет",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        240
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ssd-daily-control",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "notes": "Служебна заявка, удостоверена от сървъра.",
+      "notesInFlow": true,
+      "webhookId": "fd950101-cb36-46ff-a230-7d5ac0d7278a",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smart Desk · Форма"
+        }
+      }
+    },
+    {
+      "id": "fd950101-fb7d-48f3-8b70-000000000003",
+      "name": "Вчерашни запитвания",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        300,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select f as facts from smart_desk.report_job($1,nullif($2,'')::date) f",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),$json.body?.period || \"\"] }}"
+        }
+      },
+      "notes": "Само обобщени бройки за вчера. Резервира един отчет за датата.",
+      "notesInFlow": true,
+      "credentials": {
+        "postgres": {
+          "name": "Smart Desk Insights"
+        }
+      }
+    },
+    {
+      "id": "fd950101-fb7d-48f3-8b70-000000000004",
+      "name": "Нова дата",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().filter(i=>i.json.facts && typeof i.json.facts.total===\"number\");"
+      },
+      "notes": "Пропуска повторението преди AI и SMTP.",
+      "notesInFlow": true
+    },
+    {
+      "id": "fd950101-fb7d-48f3-8b70-000000000005",
+      "name": "Обобщи за мениджъра",
+      "type": "@n8n/n8n-nodes-langchain.chainSummarization",
+      "typeVersion": 2.1,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "operationMode": "nodeInputJson",
+        "chunkingMode": "simple",
+        "chunkSize": 4000,
+        "chunkOverlap": 0,
+        "options": {
+          "summarizationMethodAndPrompts": {
+            "values": {
+              "summarizationMethod": "stuff",
+              "prompt": "Напиши кратко обобщение на български за мениджър на поддръжката. Използвай само подадените точни бройки. При нула запитвания кажи само това. Данни: {text}"
+            }
+          }
+        }
+      },
+      "notes": "Summarization Chain получава само броя, спешността и разпределенията.",
+      "notesInFlow": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "fd950101-fb7d-48f3-8b70-000000000006",
+      "name": "Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        830,
+        290
+      ],
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0,
+          "maxOutputTokens": 900
+        }
+      },
+      "notes": "Използва вътрешния шлюз с твърдия лимит за A1.",
+      "notesInFlow": true,
+      "credentials": {
+        "googlePalmApi": {
+          "name": "Smart Desk · Локален Gemini шлюз"
+        }
+      }
+    },
+    {
+      "id": "fd950101-fb7d-48f3-8b70-000000000007",
+      "name": "Състави отчет",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const f=$('Вчерашни запитвания').first().json.facts;\nconst lines=Object.entries(f.by_status).map(([k,v])=>k+' — '+v);\nconst teams=Object.entries(f.by_department).map(([k,v])=>k+' — '+v);\nconst summary=$json.output??$json.response;\nconst overview=typeof summary==='string'?summary:(summary?.text??summary?.output_text??'');\nreturn [{json:{day:f.day,subject:'[ИЗПИТ · Дневен отчет] '+f.day,body:[overview,'Общо запитвания: '+f.total,'Висока спешност: '+f.high,...lines,...teams].filter(Boolean).join('\\n'),summarized:!!overview}}];"
+      },
+      "notes": "Добавя проверимите бройки дори при изчерпан AI лимит.",
+      "notesInFlow": true
+    },
+    {
+      "id": "fd950101-fb7d-48f3-8b70-000000000008",
+      "name": "Писмо до мениджъра",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1620,
+        0
+      ],
+      "parameters": {
+        "operation": "send",
+        "fromEmail": "review@example.invalid",
+        "toEmail": "review@example.invalid",
+        "subject": "={{ $(\"Състави отчет\").first().json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $(\"Състави отчет\").first().json.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "notes": "Доставя отчета само в разрешената тестова кутия.",
+      "notesInFlow": true,
+      "retryOnFail": false,
+      "credentials": {
+        "smtp": {
+          "name": "Test SMTP"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "webhookId": "6db378e7-8984-419b-8803-abb36fe524a6"
+    },
+    {
+      "id": "fd950101-fb7d-48f3-8b70-000000000009",
+      "name": "Потвърди приемане",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1890,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select smart_desk.accept_daily_report($1::date,$2,$3) as accepted",
+        "options": {
+          "queryReplacement": "={{ [$(\"Състави отчет\").first().json.day,String($execution.id),$json.messageId] }}"
+        }
+      },
+      "notes": "Записва SMTP потвърждението за датата.",
+      "notesInFlow": true,
+      "credentials": {
+        "postgres": {
+          "name": "Smart Desk Insights"
+        }
+      }
+    },
+    {
+      "id": "fd950101-fb7d-48f3-8b70-000000000010",
+      "name": "1 · Период и данни",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -70,
+        -200
+      ],
+      "parameters": {
+        "width": 780,
+        "height": 710,
+        "color": 5,
+        "content": "## 1 · Период и данни\nВчерашната дата се определя от PostgreSQL в Europe/Sofia."
+      },
+      "notes": "",
+      "notesInFlow": true
+    },
+    {
+      "id": "fd950101-fb7d-48f3-8b70-000000000011",
+      "name": "2 · Обобщение",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        750,
+        -200
+      ],
+      "parameters": {
+        "width": 510,
+        "height": 710,
+        "color": 4,
+        "content": "## 2 · Обобщение\nGemini обобщава проверените агрегати."
+      },
+      "notes": "",
+      "notesInFlow": true
+    },
+    {
+      "id": "fd950101-fb7d-48f3-8b70-000000000012",
+      "name": "3 · Изпращане",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        -200
+      ],
+      "parameters": {
+        "width": 1150,
+        "height": 710,
+        "color": 6,
+        "content": "## 3 · Изпращане\nSMTP приемането се записва веднъж."
+      },
+      "notes": "",
+      "notesInFlow": true
+    },
+    {
+      "id": "49175bde-d688-5f83-aa8e-f1df9e99d6f2",
+      "name": "Разреши еднократно изпращане",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1350,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select day from smart_desk.begin_report($1::date,$2) as day",
+        "options": {
+          "queryReplacement": "={{ [$(\"Състави отчет\").first().json.day,String($execution.id)] }}"
+        }
+      },
+      "notes": "Атомарна резервация точно преди SMTP.",
+      "notesInFlow": true,
+      "credentials": {
+        "postgres": {
+          "name": "Smart Desk Insights"
+        }
+      }
+    },
+    {
+      "id": "c409099d-1b7c-5d2b-81af-8f6fc1b32376",
+      "name": "Отбележи непотвърдена доставка",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1890,
+        240
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select smart_desk.report_unknown($1::date,$2)",
+        "options": {
+          "queryReplacement": "={{ [$(\"Състави отчет\").first().json.day,String($execution.id)] }}"
+        }
+      },
+      "notes": "Запазва несигурния резултат за проверка от оператор.",
+      "notesInFlow": true,
+      "credentials": {
+        "postgres": {
+          "name": "Smart Desk Insights"
+        }
+      }
+    },
+    {
+      "name": "Извести за проверка",
+      "id": "af35deb0-9af7-5677-ad57-cafdb4bae448",
+      "position": [
+        2150,
+        240
+      ],
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "parameters": {
+        "errorMessage": "SMTP резултатът на дневния отчет изисква проверка."
+      },
+      "notes": "Задейства общия поток за грешки.",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Всеки ден в 08:00": {
+      "main": [
+        [
+          {
+            "node": "Вчерашни запитвания",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Контролен отчет": {
+      "main": [
+        [
+          {
+            "node": "Вчерашни запитвания",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Вчерашни запитвания": {
+      "main": [
+        [
+          {
+            "node": "Нова дата",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Нова дата": {
+      "main": [
+        [
+          {
+            "node": "Обобщи за мениджъра",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Обобщи за мениджъра": {
+      "main": [
+        [
+          {
+            "node": "Състави отчет",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Състави отчет": {
+      "main": [
+        [
+          {
+            "node": "Разреши еднократно изпращане",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Писмо до мениджъра": {
+      "main": [
+        [
+          {
+            "node": "Потвърди приемане",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Отбележи непотвърдена доставка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Обобщи за мениджъра",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Разреши еднократно изпращане": {
+      "main": [
+        [
+          {
+            "node": "Писмо до мениджъра",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Отбележи непотвърдена доставка": {
+      "main": [
+        [
+          {
+            "node": "Извести за проверка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "engineType": "v1"
+  }
+}

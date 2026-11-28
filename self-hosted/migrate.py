@@ -43,4 +43,10 @@ BEGIN PERFORM pg_notify('ssd_changed','update'); RETURN NULL; END $$;
 CREATE TRIGGER desk_changed AFTER INSERT OR UPDATE ON public.ssd_tickets FOR EACH STATEMENT EXECUTE FUNCTION smart_desk.desk_changed();
 COMMIT;
 """
-out.write_text("\n".join([prefix,table,intake,columns,logs,process,search,defer,audit,seeds,suffix]),encoding="utf-8",newline="\n")
+tracking = read("extras/tracking.sql")
+staff_reply = read("extras/staff-reply.sql")
+addons = [read("extras/"+n+".sql") for n in ("photo","manager","daily-report","guard-inputs","report-recovery","error-journal","native-index","a1-memory")]
+roles = """CREATE ROLE ssd_exam_insights NOLOGIN;
+GRANT USAGE ON SCHEMA smart_desk TO ssd_exam_insights;"""
+native_grant = "GRANT INSERT,SELECT(id) ON smart_desk.kb_native_vectors TO ssd_exam_insights;"
+out.write_text("\n".join([prefix,table,intake,columns,logs,process,search,defer,audit,seeds,tracking,staff_reply,suffix,roles,*addons,native_grant]),encoding="utf-8",newline="\n")

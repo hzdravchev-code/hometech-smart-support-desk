@@ -3,8 +3,10 @@ set -euo pipefail
 umask 077
 out=$(mktemp -d)
 python3 self-hosted/materialize.py . "$out"
+cp self-hosted/audit-check.mjs "$out"/audit-check.mjs
 chmod 0644 "$out/init.sql"
 docker build -t smart-support-ci:check "$out"
+docker run --rm --network none --entrypoint node smart-support-ci:check audit-check.mjs
 export COMPOSE_PROJECT_NAME=ssd_ci
 export SSD_APP_IMAGE=smart-support-ci:check
 export SSD_N8N_HOST=n8n.example.invalid SSD_APP_HOST=desk.example.invalid

@@ -1,5 +1,12 @@
 {
   "name": "Encorp Exam · Smart Support Desk · Наръчник",
+  "settings": {
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "saveDataSuccessExecution": "none",
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all"
+  },
   "nodes": [
     {
       "id": "7fcb184e-9a98-4fec-8364-43fec7294c59",
@@ -30,9 +37,12 @@
       "id": "21ed5ede-0867-4e84-80a3-2032def0a380",
       "name": "Индексирай секциите",
       "notesInFlow": true,
-      "notes": "Обработва само текущото изпитно запитване.",
+      "notes": "Чете версионирания наръчник и подготвя разрешените пасажи.",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1200,
       "position": [
         280,
         0
@@ -44,7 +54,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ {op:'index'} }}",
+        "jsonBody": "={{ {op:'index-plan'} }}",
         "options": {
           "timeout": 65000
         }
@@ -63,12 +73,12 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        560,
+        1170,
         0
       ],
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ $json }}",
+        "responseBody": "={{ {total:$input.all().length, storage:\"pgvector\"} }}",
         "options": {
           "responseCode": 200
         }
@@ -86,10 +96,106 @@
         -180
       ],
       "parameters": {
-        "width": 890,
-        "height": 420,
+        "width": 1550,
+        "height": 900,
         "color": 4,
         "content": "## 1 · Индекс на наръчника\nСекциите от Excel се записват с embedding по стабилен ID."
+      }
+    },
+    {
+      "id": "c12c7367-bfb0-512d-b605-65d679a46a26",
+      "name": "Пасажи от наръчника",
+      "notesInFlow": true,
+      "notes": "Подава всеки от разрешените пасажи поотделно.",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $json.docs.map(doc=>({json:doc}));"
+      }
+    },
+    {
+      "id": "d64952cd-cea4-5cbe-b327-8d80e1f0a757",
+      "name": "PGVector · наръчник",
+      "notesInFlow": true,
+      "notes": "Записва в каноничния индекс по стабилен ID.",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.3,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "mode": "insert",
+        "tableName": "smart_desk.kb_native_vectors",
+        "embeddingBatchSize": 20,
+        "options": {
+          "skipInitializationCheck": true
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "Smart Desk Insights"
+        }
+      }
+    },
+    {
+      "id": "f764f035-350c-5beb-a7d3-7fcddf28d8c3",
+      "name": "Вектори Gemini",
+      "notesInFlow": true,
+      "notes": "Шлюзът връща наличните вектори и отчита новите към общия лимит.",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        670,
+        240
+      ],
+      "parameters": {
+        "modelName": "models/gemini-embedding-001"
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "name": "Smart Desk · Локален Gemini шлюз"
+        }
+      }
+    },
+    {
+      "id": "aee09619-abb6-51ec-ad7f-3aff5938c9ad",
+      "name": "Документ от пасаж",
+      "notesInFlow": true,
+      "notes": "Зарежда текста на конкретния пасаж.",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        930,
+        220
+      ],
+      "parameters": {
+        "dataType": "json",
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "textSplittingMode": "custom",
+        "options": {}
+      }
+    },
+    {
+      "id": "c95904e9-c5f3-59db-943f-90b793d7deca",
+      "name": "Разделяне на текста",
+      "notesInFlow": true,
+      "notes": "Границата побира всяка от десетте секции на текущата версия.",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        930,
+        430
+      ],
+      "parameters": {
+        "chunkSize": 4000,
+        "chunkOverlap": 0,
+        "options": {}
       }
     }
   ],
@@ -109,19 +215,67 @@
       "main": [
         [
           {
+            "node": "Пасажи от наръчника",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Пасажи от наръчника": {
+      "main": [
+        [
+          {
+            "node": "PGVector · наръчник",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "PGVector · наръчник": {
+      "main": [
+        [
+          {
             "node": "Резултат",
-            "type": "main",
-            "index": 0
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Вектори Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "PGVector · наръчник",
+            "index": 0,
+            "type": "ai_embedding"
+          }
+        ]
+      ]
+    },
+    "Документ от пасаж": {
+      "ai_document": [
+        [
+          {
+            "node": "PGVector · наръчник",
+            "index": 0,
+            "type": "ai_document"
+          }
+        ]
+      ]
+    },
+    "Разделяне на текста": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Документ от пасаж",
+            "index": 0,
+            "type": "ai_textSplitter"
           }
         ]
       ]
     }
-  },
-  "settings": {
-    "saveExecutionProgress": false,
-    "saveManualExecutions": false,
-    "saveDataErrorExecution": "none",
-    "saveDataSuccessExecution": "none",
-    "executionOrder": "v1"
   }
 }
