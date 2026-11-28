@@ -1,3 +1,4 @@
+import {handbookEmbeddings} from './native-index.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -32,12 +33,25 @@ export async function google(model,op,input,ticket){
  if(status!==200||(!output.candidates&&!output.embeddings&&!output.embedding))throw Error('Provider response '+status+' '+String(output?.error?.message||'').split('?')[0].slice(0,200));
  return output;
 }
+function relayBudget(){
+ const key='public-n8n-relay';
+ registerPublic(key);
+ return key;
+}
 export async function modelRoute(req,res){
  const url=new URL(req.url,'http://localhost');if(!same(req.headers['x-goog-api-key']||url.searchParams.get('key'),process.env.DESK_RELAY_SECRET)){res.writeHead(403);res.end();return}
+ if(url.pathname==='/v1beta/models/gemini-embedding-001:batchEmbedContents'){
+  try{
+   const {pool}=await import('./database.mjs');
+   const output=await handbookEmbeddings(pool,await body(req),input=>google(embed,'batchEmbedContents',input,relayBudget()));
+   res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(output));
+  }catch{res.writeHead(400,{'content-type':'application/json'});res.end(JSON.stringify({error:{code:400,message:'Handbook embedding request failed'}}))}
+  return;
+ }
  const match=url.pathname.match(/^\/v1(?:beta)?\/models\/([\w.-]+):(streamGenerateContent|generateContent)$/);
  if(!match){res.writeHead(404);res.end();return}
- try{const data=await body(req);const marker=JSON.stringify(data.contents||[]).match(/SSD-([0-9a-f-]{36})/i);
- const out=await google(match[1],'generateContent',data,marker?.[1]);if(match[2]==='streamGenerateContent'){res.writeHead(200,{'content-type':'text/event-stream'});res.end('data: '+JSON.stringify(out)+'\n\n')}else{res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(out))}}
+ try{const data=await body(req);const budget=relayBudget();
+ const out=await google(match[1],'generateContent',data,budget);if(match[2]==='streamGenerateContent'){res.writeHead(200,{'content-type':'text/event-stream'});res.end('data: '+JSON.stringify(out)+'\n\n')}else{res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(out))}}
  catch(e){console.error(e.message);res.writeHead(400,{'content-type':'application/json'});res.end(JSON.stringify({error:{code:400,message:'Model request failed; consult local usage journal.'}}))}
 }
 export async function indexBook(pool){

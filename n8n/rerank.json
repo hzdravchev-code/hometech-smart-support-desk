@@ -1,0 +1,142 @@
+{
+  "name": "Smart Desk · Cohere Rerank",
+  "nodes": [
+    {
+      "name": "Приеми откъси",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "id": "8cb2c1bf-4695-46eb-ba3b-266281d7fc63",
+      "position": [
+        50,
+        80
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ssd-exam-cohere-rerank",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "notes": "Приема проверени откъси през служебна връзка.",
+      "notesInFlow": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smart Desk · Форма"
+        }
+      }
+    },
+    {
+      "name": "Cohere Rerank",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "id": "35319161-3d8a-49d0-a9c0-af46838540bb",
+      "position": [
+        380,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.cohere.com/v2/rerank",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "cohereApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {
+          "timeout": 14000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "notes": "Подрежда откъсите по уместност. Една заявка без автоматично повторение.",
+      "notesInFlow": true,
+      "credentials": {
+        "cohereApi": {
+          "name": "Cohere account"
+        }
+      }
+    },
+    {
+      "name": "Върни подредбата",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "id": "bd98f791-10ff-45e8-a9d2-115a981b6ddc",
+      "position": [
+        670,
+        80
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {results:$json.results} }}",
+        "options": {}
+      },
+      "notes": "Връща индекс и оценка за всеки откъс.",
+      "notesInFlow": true
+    },
+    {
+      "id": "3f382543-f2f3-4686-bf81-04749fc2b24e",
+      "name": "1 · Проверен вход",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -115
+      ],
+      "parameters": {
+        "content": "## 1 · Проверен вход\nСлужебният вход получава въпрос и кандидати от pgvector.",
+        "width": 300,
+        "height": 410,
+        "color": 5
+      }
+    },
+    {
+      "id": "76744ac1-2d67-4b90-baae-128290023c08",
+      "name": "2 · Подредба и резултат",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        285,
+        -115
+      ],
+      "parameters": {
+        "content": "## 2 · Подредба и резултат\nCohere връща индекси. Приложението ги сверява с изходните откъси.",
+        "width": 655,
+        "height": 410,
+        "color": 4
+      }
+    }
+  ],
+  "connections": {
+    "Приеми откъси": {
+      "main": [
+        [
+          {
+            "node": "Cohere Rerank",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cohere Rerank": {
+      "main": [
+        [
+          {
+            "node": "Върни подредбата",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}

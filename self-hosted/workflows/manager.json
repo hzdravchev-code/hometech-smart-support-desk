@@ -1,0 +1,289 @@
+{
+  "name": "Smart Support Desk · Мениджърски чат",
+  "nodes": [
+    {
+      "id": "928df64a-fb7d-48f3-8b70-000000000001",
+      "name": "Въпрос от мениджъра",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ssd-manager-chat",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "notes": "Служебна заявка, удостоверена от сървъра.",
+      "notesInFlow": true,
+      "webhookId": "928df64a-cb36-46ff-a230-7d5ac0d7278a",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smart Desk · Форма"
+        }
+      }
+    },
+    {
+      "id": "928df64a-fb7d-48f3-8b70-000000000002",
+      "name": "Провери управленски достъп",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        250,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select smart_desk.manager_facts($1::uuid) is not null as authorized",
+        "options": {
+          "queryReplacement": "={{ [$(\"Въпрос от мениджъра\").first().json.body.actor] }}"
+        }
+      },
+      "notes": "Проверява текущото управленско право преди достъп до паметта.",
+      "notesInFlow": true,
+      "credentials": {
+        "postgres": {
+          "name": "Smart Desk Insights"
+        }
+      }
+    },
+    {
+      "id": "928df64a-fb7d-48f3-8b70-000000000003",
+      "name": "Мениджърски асистент",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        590,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ \"SSD-\"+$(\"Въпрос от мениджъра\").first().json.body.request+\"\\n\"+$(\"Въпрос от мениджъра\").first().json.body.question }}",
+        "options": {
+          "systemMessage": "SSD_MANAGER_V1. Отговаряй кратко на български. При въпрос за запитвания, бройки, възстановявания или спешност винаги използвай desk_facts за текущата статистика. Седмицата започва в понеделник, Europe/Sofia. Показвай само данните на инструмента. При въпрос за предишните реплики ползвай само паметта за този разговор. Ако дадена справка липсва, кажи го ясно. Служебните SSD идентификатори не са част от отговора.",
+          "maxIterations": 3
+        }
+      },
+      "notes": "Избира справка или отговор по предишните реплики.",
+      "notesInFlow": true
+    },
+    {
+      "id": "928df64a-fb7d-48f3-8b70-000000000004",
+      "name": "Памет за разговора",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        600,
+        280
+      ],
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $(\"Въпрос от мениджъра\").first().json.body.actor+\":\"+$(\"Въпрос от мениджъра\").first().json.body.session }}",
+        "tableName": "ssd_chat.manager_messages",
+        "contextWindowLength": 5
+      },
+      "notes": "Съхранява реплики за удостоверения мениджър и избрания разговор.",
+      "notesInFlow": true,
+      "credentials": {
+        "postgres": {
+          "name": "Smart Desk Insights"
+        }
+      }
+    },
+    {
+      "id": "928df64a-fb7d-48f3-8b70-000000000005",
+      "name": "desk_facts",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.6,
+      "position": [
+        825,
+        280
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Read current support metrics: all tickets, refund requests this week, open high priority tickets.",
+        "operation": "executeQuery",
+        "query": "select smart_desk.manager_facts($1::uuid) as facts",
+        "options": {
+          "queryReplacement": "={{ [$(\"Въпрос от мениджъра\").first().json.body.actor] }}"
+        }
+      },
+      "notes": "Чете фиксирана обобщена SQL справка с проверени права.",
+      "notesInFlow": true,
+      "credentials": {
+        "postgres": {
+          "name": "Smart Desk Insights"
+        }
+      }
+    },
+    {
+      "id": "928df64a-fb7d-48f3-8b70-000000000006",
+      "name": "Върни отговора",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1040,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {answer:$json.output} }}",
+        "options": {}
+      },
+      "notes": "Отговаря само на сървъра на приложението.",
+      "notesInFlow": true
+    },
+    {
+      "id": "928df64a-fb7d-48f3-8b70-000000000007",
+      "name": "Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        400,
+        280
+      ],
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0,
+          "maxOutputTokens": 900
+        }
+      },
+      "notes": "Използва вътрешния шлюз с твърдия лимит за A1.",
+      "notesInFlow": true,
+      "credentials": {
+        "googlePalmApi": {
+          "name": "Smart Desk · Локален Gemini шлюз"
+        }
+      }
+    },
+    {
+      "id": "928df64a-fb7d-48f3-8b70-000000000008",
+      "name": "1 · Достъп и въпрос",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -115,
+        -200
+      ],
+      "parameters": {
+        "width": 495,
+        "height": 710,
+        "color": 5,
+        "content": "## 1 · Достъп и въпрос\nСървърът удостоверява подателя и проверява ролята."
+      },
+      "notes": "",
+      "notesInFlow": true
+    },
+    {
+      "id": "928df64a-fb7d-48f3-8b70-000000000009",
+      "name": "2 · Справка и памет",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        395,
+        -200
+      ],
+      "parameters": {
+        "width": 610,
+        "height": 710,
+        "color": 4,
+        "content": "## 2 · Справка и памет\nАгентът има фиксирана SQL справка и отделна история за разговора."
+      },
+      "notes": "",
+      "notesInFlow": true
+    },
+    {
+      "id": "928df64a-fb7d-48f3-8b70-000000000010",
+      "name": "3 · Отговор",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1010,
+        -200
+      ],
+      "parameters": {
+        "width": 300,
+        "height": 710,
+        "color": 3,
+        "content": "## 3 · Отговор\nРезултатът се връща в служебното табло."
+      },
+      "notes": "",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Въпрос от мениджъра": {
+      "main": [
+        [
+          {
+            "node": "Провери управленски достъп",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Провери управленски достъп": {
+      "main": [
+        [
+          {
+            "node": "Мениджърски асистент",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Мениджърски асистент",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Памет за разговора": {
+      "ai_memory": [
+        [
+          {
+            "node": "Мениджърски асистент",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "desk_facts": {
+      "ai_tool": [
+        [
+          {
+            "node": "Мениджърски асистент",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Мениджърски асистент": {
+      "main": [
+        [
+          {
+            "node": "Върни отговора",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "engineType": "v1"
+  }
+}

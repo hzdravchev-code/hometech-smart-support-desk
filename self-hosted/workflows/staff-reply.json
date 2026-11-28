@@ -1,0 +1,319 @@
+{
+  "name": "Smart Desk · Редакция и изпращане от таблото",
+  "nodes": [
+    {
+      "id": "6289b07a-68ba-4a80-bcac-000000000001",
+      "name": "Приеми служебен отговор",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        40,
+        20
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ssd-staff-edited-reply",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "notes": "Приема заявки от служебния сървър след удостоверяване на оператора.",
+      "notesInFlow": true,
+      "webhookId": "9ca4cefc-04e4-45b7-a2e9-33a43a8cb755",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smart Desk · Форма"
+        }
+      }
+    },
+    {
+      "id": "6289b07a-68ba-4a80-bcac-000000000002",
+      "name": "Резервирай изпращане",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        315,
+        20
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://app:3264/internal/staff-reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {...$json.body,action:\"reserve\"} }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "notes": "Проверява служителя и резервира билета под заключване на реда.",
+      "notesInFlow": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smart Desk · Запис"
+        }
+      }
+    },
+    {
+      "id": "6289b07a-68ba-4a80-bcac-000000000003",
+      "name": "Ново изпращане",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        545,
+        20
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.send === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Повторен или остарял отговор не задейства пощата.",
+      "notesInFlow": true
+    },
+    {
+      "id": "6289b07a-68ba-4a80-bcac-000000000004",
+      "name": "Изпрати редакцията",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        830,
+        20
+      ],
+      "parameters": {
+        "operation": "send",
+        "fromEmail": "review@example.invalid",
+        "toEmail": "review@example.invalid",
+        "subject": "={{ \"[ИЗПИТ · Отговор] \"+$json.ticket }}",
+        "emailFormat": "text",
+        "text": "={{ $json.reply }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "notes": "Изпраща само редактирания текст до разрешената тестова кутия.",
+      "notesInFlow": true,
+      "credentials": {
+        "smtp": {
+          "name": "Test SMTP"
+        }
+      },
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "webhookId": "66ad67dc-5012-4e99-968c-88f44a8be190"
+    },
+    {
+      "id": "6289b07a-68ba-4a80-bcac-000000000005",
+      "name": "Запиши SMTP приемане",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        20
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://app:3264/internal/staff-reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {action:\"accept\",ticket:$(\"Резервирай изпращане\").first().json.ticket,request:$(\"Резервирай изпращане\").first().json.request,messageId:$json.messageId,execution:$execution.id} }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "notes": "Записва Message-ID и статус Approved & sent.",
+      "notesInFlow": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smart Desk · Запис"
+        }
+      }
+    },
+    {
+      "id": "6289b07a-68ba-4a80-bcac-000000000006",
+      "name": "Резултат за таблото",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1380,
+        20
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {code:$json.code,accepted:$json.accepted===true} }}",
+        "options": {
+          "responseCode": "={{ $json.code }}"
+        }
+      },
+      "notes": "Връща резултата към оператора.",
+      "notesInFlow": true
+    },
+    {
+      "id": "6289b07a-68ba-4a80-bcac-000000000007",
+      "name": "Непотвърдено изпращане",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {code:502,accepted:false} }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "notes": "При липсващо SMTP потвърждение изпращането остава за проверка.",
+      "notesInFlow": true
+    },
+    {
+      "id": "6289b07a-68ba-4a80-bcac-000000000008",
+      "name": "1 · Служебен вход",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -45,
+        -195
+      ],
+      "parameters": {
+        "content": "## 1 · Служебен вход\nСървърът предава идентификатора на удостоверения оператор и заявката.",
+        "width": 280,
+        "height": 630,
+        "color": 5
+      },
+      "notes": "",
+      "notesInFlow": true
+    },
+    {
+      "id": "6289b07a-68ba-4a80-bcac-000000000009",
+      "name": "2 · Право и резервация",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        260,
+        -195
+      ],
+      "parameters": {
+        "content": "## 2 · Право и резервация\nБилетът може да бъде одобрен и изпратен еднократно.",
+        "width": 510,
+        "height": 630,
+        "color": 3
+      },
+      "notes": "",
+      "notesInFlow": true
+    },
+    {
+      "id": "6289b07a-68ba-4a80-bcac-000000000010",
+      "name": "3 · Изпращане и статус",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        780,
+        -195
+      ],
+      "parameters": {
+        "content": "## 3 · Изпращане и статус\nСамо SMTP приемане позволява публикуване на крайния отговор.",
+        "width": 850,
+        "height": 630,
+        "color": 6
+      },
+      "notes": "",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Приеми служебен отговор": {
+      "main": [
+        [
+          {
+            "node": "Резервирай изпращане",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Резервирай изпращане": {
+      "main": [
+        [
+          {
+            "node": "Ново изпращане",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ново изпращане": {
+      "main": [
+        [
+          {
+            "node": "Изпрати редакцията",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Резултат за таблото",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Изпрати редакцията": {
+      "main": [
+        [
+          {
+            "node": "Запиши SMTP приемане",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Непотвърдено изпращане",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Запиши SMTP приемане": {
+      "main": [
+        [
+          {
+            "node": "Резултат за таблото",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "engineType": "v1"
+  }
+}

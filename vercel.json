@@ -13,6 +13,14 @@
   },
   "rewrites": [
     {
+      "source": "/track",
+      "destination": "/track.html"
+    },
+    {
+      "source": "/api/track",
+      "destination": "/api/desk?op=track"
+    },
+    {
       "source": "/config",
       "destination": "/config.json"
     },

@@ -1,3 +1,4 @@
+import {trackTicket} from './tracking.mjs';
 import pg from 'pg';
 import tls from 'node:tls';
 import {readFileSync} from 'node:fs';
@@ -12,6 +13,7 @@ export default async function handler(req,res){
   if(req.method!=='POST')return send(405,{});
   if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)return send(403,{});
   if(op==='close'&&/^[a-f0-9-]{36}$/i.test(req.query.id||''))return await dashboard(pool,req,send,req.query.id);
+  if(op==='track')return await trackTicket(pool,req.body,req.headers['x-vercel-forwarded-for']||req.socket.remoteAddress,process.env.DESK_DB_PASSWORD,send);
   if(op!=='tickets')return send(404,{});
   if(!req.headers['content-type']?.startsWith('application/json'))return send(415,{});
   const d=req.body;if(!d||['buyer','email','order_ref','body'].some(k=>typeof d[k]!=='string'))return send(400,{});

@@ -1,5 +1,12 @@
 {
   "name": "Encorp Exam · Smart Support Desk · Грешки",
+  "settings": {
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "saveDataSuccessExecution": "none",
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none"
+  },
   "nodes": [
     {
       "id": "ed51127e-3b44-4bcb-abff-a3bceefb0eb0",
@@ -21,6 +28,9 @@
       "notes": "Обработва само текущото изпитно запитване.",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1200,
       "position": [
         300,
         0
@@ -64,6 +74,7 @@
     {
       "id": "28c74e19-0f1a-4c88-bfe8-7944c2bfbb5a",
       "name": "Извести дежурния",
+      "webhookId": "26e9e832-40a3-41f4-bcb7-4d3dca61b96e",
       "notesInFlow": true,
       "notes": "Изпраща само номера на изпълнението до изпитната поща.",
       "type": "n8n-nodes-base.emailSend",
@@ -85,10 +96,9 @@
       },
       "credentials": {
         "smtp": {
-          "name": "Test SMTP"
+          "name": "SMTP account"
         }
-      },
-      "webhookId": "c659cf3e-06b9-5c22-a936-65424a5b346c"
+      }
     }
   ],
   "connections": {
@@ -114,12 +124,5 @@
         ]
       ]
     }
-  },
-  "settings": {
-    "saveExecutionProgress": false,
-    "saveManualExecutions": false,
-    "saveDataErrorExecution": "none",
-    "saveDataSuccessExecution": "none",
-    "executionOrder": "v1"
   }
 }
